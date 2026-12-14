@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minigrúa con detección de inestabilidad</title>
+<style>
+  :root{--ink:#182923;--accent:#166044;--pale:#e8f1ec;--line:#d1ded7}
+  *{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,sans-serif;color:var(--ink)}
+  main{max-width:1000px;margin:auto;padding:40px 28px 70px}
+  header{border-bottom:2px solid var(--accent);margin-bottom:25px;padding-bottom:15px}
+  h1{font-size:clamp(30px,5vw,52px);line-height:1.05;letter-spacing:-.035em;margin:0 0 17px}
+  h2{color:var(--accent);margin:30px 0 10px}h3{margin:20px 0 6px}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.94rem}
+  caption{text-align:left;font-weight:bold;margin-bottom:5px}
+  th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th,.note{background:var(--pale)}.note{border-left:4px solid var(--accent);padding:12px 16px}
+  a{color:var(--accent)}li{margin:6px 0}code{background:#eff2f0;padding:1px 4px;border-radius:3px}
+  figure{margin:18px 0}svg{width:100%;height:auto;display:block;background:#f5f8f6;border-radius:8px}
+  figcaption{font-size:.9rem;margin-top:8px}.wide{overflow:auto}
+  @media print{main{padding:0}header,h2,h3{break-after:avoid}figure,tr{break-inside:avoid}a{color:inherit}}
+</style>
+<main>
+<header>
+<h1>Minigrúa con detección de inestabilidad</h1>
+<p>Maqueta de sobremesa con piezas impresas y bloqueo del izaje por lógica difusa. Pesa la carga en una balanza e ingresa el valor en el Monitor Serie. El MPU6050 mide la inclinación y el soporte del servomotor se puede fijar en tres posiciones del brazo.</p>
+</header>
+
+<nav aria-label="Contenido"><a href="#materiales">Materiales</a> · <a href="#impresion">Impresión y montaje</a> · <a href="#conexiones">Conexiones</a> · <a href="#calibracion">Puesta en marcha</a> · <a href="#ensayo">Ensayo</a></nav>
+
+<h2 id="materiales">1. Lista de compra</h2>
+<p><strong>Usa una sola placa.</strong> El Arduino Uno R3 es la opción más directa si tus módulos de laboratorio trabajan a 5 V. También puedes usar un ESP32 DevKit con ESP32 clásico (por ejemplo, ESP32-WROOM-32). El mismo sketch detecta la placa al compilar. Si el módulo dice ESP32-CAM, C3 o S3, comprueba su modelo antes de cablear: sus pines son distintos a los de esta guía.</p>
+<div class="wide"><table>
+<thead><tr><th>Cantidad</th><th>Componente</th><th>Qué buscar</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Arduino Uno R3 o ESP32 DevKit clásico y cable USB de datos</td><td>Uno R3 con ATmega328P o ESP32 Dev Module con Arduino-ESP32 3.x.</td></tr>
+<tr><td>1</td><td>MPU6050</td><td>Un breakout con regulación y traducción I²C, como el de Adafruit, admite el cableado directo de ambas columnas de abajo. Para un GY-521 u otro módulo, comprueba cómo se alimenta y a qué tensión tiene sus pull-ups I²C.</td></tr>
+<tr><td>1</td><td>Microservo posicional de 180° y brazo plástico (horn)</td><td>Carcasa aproximada de 23 × 13 mm, alimentación 4.8–6 V. Un MG90S posicional sirve como punto de partida, con brazo de 15–20 mm. Compra la variante de posición.</td></tr>
+<tr><td>1 + 1</td><td>Fuente de 5 V / 2 A o fuente DC variable y condensador de 470 µF / 10 V o más</td><td>Para alimentar el servo. Si usas una fuente variable, ajústala a 5.0 V si tu servo admite ese valor. La placa se alimenta por USB. Pon el condensador cerca del servo con polaridad correcta.</td></tr>
+<tr><td>3 + 3</td><td>LED verde, amarillo y rojo; tres resistencias de 330 Ω</td><td>Una resistencia por LED.</td></tr>
+<tr><td>2 + 1</td><td>Pulsadores momentáneos y buzzer activo</td><td>Módulo de tres pines con entrada activa en alto. Para ESP32, elige uno alimentado a 3.3 V con entrada de 3.3 V, o usa un módulo de 5 V con adaptación de señal.</td></tr>
+<tr><td>1 juego</td><td>Protoboard, cables Dupont, bridas, cinta de doble cara, nylon y gancho metálico pequeño</td><td>Usa nylon de 0.5–1 mm aprox. y una bolsita cerrada con arandelas o pesas. Mantén el cable móvil del servo flojo.</td></tr>
+<tr><td>8 + 2</td><td>Tornillos pasantes M4</td><td>4 × M4×25 para la base, 4 × M4×35 para el brazo y 2 × M4×35 para el soporte del servo. Usa tuercas autofrenantes y arandelas en los 10 tornillos. Redondea o cubre puntas expuestas.</td></tr>
+<tr><td>1 lote</td><td>PETG o PLA, piezas de lastre, tablero rígido, listón y cuñas</td><td>Las piezas estructurales se imprimen. El tablero y cuñas firmes permiten inclinar toda la maqueta. Fija el lastre con bridas o abrazaderas y usa un tope físico o correa de retención durante las pruebas.</td></tr>
+<tr><td>2</td><td>Balanzas digitales para el experimento</td><td>Resolución de 1 g o mejor. Pueden ser prestadas. Para el armado y la demostración basta una balanza para pesar las cargas. El experimento de estabilidad usa dos balanzas simultáneas bajo los apoyos. Prepara cargas de aproximadamente 0 a 140 g.</td></tr>
+</tbody>
+</table></div>
+<p>Herramientas de taller: impresora FDM, regla, llaves M4, pinza, cinta métrica y multímetro. Un celular con inclinómetro sirve para contrastar la inclinación estática durante el montaje.</p>
+
+<h2 id="impresion">2. Impresión y montaje</h2>
+<p>Abre <a href="Minigrua_kit.zip">CAD/STL</a> en Bambu Studio, OrcaSlicer o tu laminador. Las unidades son milímetros. Usa boquilla de 0.4 mm, altura de capa de 0.20 mm, cinco perímetros y 35–45 % de relleno como punto de partida. Usa la orientación incluida en cada STL y revisa en el laminador los puentes de los agujeros del mástil. Si tu cama es de 180 × 180 mm, gira el brazo 45° en el plano de la cama. La base ocupa 180 mm en un eje; para dejar margen o usar brim, imprime la base en una cama mayor.</p>
+<div class="wide"><table>
+<thead><tr><th>STL</th><th>Copias</th><th>Dimensiones en la cama</th><th>Función</th></tr></thead>
+<tbody>
+<tr><td>01_base</td><td>1</td><td>160 × 180 × 7 mm</td><td>Base del montaje.</td></tr>
+<tr><td>02_mastil_imprimir_2</td><td>2</td><td>42 × 105 × 12 mm</td><td>Dos laterales. Cada lateral se imprime acostado y se monta de pie.</td></tr>
+<tr><td>03_brazo</td><td>1</td><td>195 × 32 × 18 mm</td><td>Pluma fija con tres estaciones para el cabezal.</td></tr>
+<tr><td>04_soporte_directo_servo</td><td>1</td><td>42 × 68 × 7 mm</td><td>Se atornilla a una estación de la pluma. Las cuatro ranuras permiten amarrar el servomotor.</td></tr>
+<tr><td>05_apoyo_imprimir_2</td><td>2</td><td>10 × 170 × 12 mm</td><td>Patines delantero y trasero. Dejan libre la tornillería bajo la base.</td></tr>
+</tbody>
+</table></div>
+<figure>
+<svg viewBox="0 0 800 335" role="img" aria-labelledby="title">
+<title id="title">Vista lateral del montaje con el cabezal en la tercera estación</title>
+<g font-family="system-ui" font-size="16" fill="#182923">
+<rect x="90" y="260" width="400" height="17" rx="2" fill="#286449"/>
+<path d="M108 277h24v26h-24zm340 0h24v26h-24z" fill="#648376"/>
+<rect x="202" y="113" width="105" height="147" rx="4" fill="#75a88e"/>
+<rect x="202" y="106" width="463" height="26" rx="3" fill="#286449"/>
+<rect x="111" y="219" width="79" height="41" rx="5" fill="#aeb8b2"/>
+<text x="113" y="210">Lastre</text><text x="210" y="185">Mástil</text>
+<line x1="65" y1="303" x2="725" y2="303" stroke="#668376" stroke-width="3"/>
+<g fill="#e5f1e9"><circle cx="440" cy="119" r="6"/><circle cx="540" cy="119" r="6"/><circle cx="640" cy="119" r="6"/></g>
+<text x="407" y="92">75 mm</text><text x="504" y="92">115 mm</text><text x="605" y="92">155 mm</text>
+<text x="354" y="53">Radios medidos desde el eje del mástil</text>
+<rect x="621" y="132" width="38" height="14" rx="2" fill="#bc733e"/>
+<rect x="627" y="148" width="26" height="22" rx="2" fill="#28494e"/>
+<line x1="640" y1="170" x2="640" y2="259" stroke="#182923" stroke-width="2"/>
+<rect x="626" y="259" width="28" height="21" rx="4" fill="#bc733e"/>
+<text x="674" y="148">Servo</text><text x="669" y="273">Masa</text>
+<text x="83" y="327">Apoyo trasero</text><text x="407" y="327">Apoyo delantero</text>
+</g></svg>
+<figcaption>Vista lateral esquemática. El soporte sobresale hacia un costado de la pluma. Los centros de las estaciones están en x = 140, 180 y 220 mm desde el borde posterior de la base. Mide el radio real de la línea de carga después de instalar el servo.</figcaption>
+</figure>
+<ol>
+<li><strong>Base y mástil.</strong> Define x = 0 en el borde trasero y el frente en x = 160 mm. Fija los dos laterales del mástil con cuatro tornillos en los orificios de la base. Tornillos por abajo, arandelas y tuercas autoblocantes. Fija el brazo en los cuatro agujeros más próximos a su extremo trasero. El brazo debe sobresalir hacia el frente. Su borde posterior queda en x = 45 mm y el eje del mástil en x = 65 mm.</li>
+<li><strong>Apoyos y lastre.</strong> Fija los patines bajo la base, paralelos entre sí y perpendiculares al brazo. Centra el trasero en x = 12 mm y el delantero en x = 148 mm. Asegura el lastre en la zona trasera y céntralo lateralmente. Determina su masa en el piloto midiendo las reacciones de apoyo. La correa debe dejar medir ambos apoyos sin tensión y limitar la separación de la maqueta si se descarga el apoyo trasero.</li>
+<li><strong>Soporte directo.</strong> Coloca el soporte de 42 × 68 mm debajo del brazo en la estación elegida, con el extremo ranurado sobresaliendo hacia un costado. Pasa los dos M4 por los orificios de la estación y el soporte, separados 26 mm en el sentido longitudinal del brazo. Usa arandelas y tuercas autofrenantes. Inserta las bridas antes de apretar si el acceso a las ranuras queda cubierto.</li>
+<li><strong>Servo y carga.</strong> Coloca el servo debajo del extremo ranurado, con su lado largo paralelo al lado de 68 mm de la placa. Pasa una brida por cada par de ranuras y asegúrala alrededor de la carcasa. Refuerza el asiento con cinta delgada de doble cara. Orienta el eje para que el horn gire en un plano lateral vertical y deja libre el recorrido del hilo. Ata el nylon al horn de 15–20 mm y deja holgura en el cable del servo.</li>
+<li><strong>Comprobación.</strong> En cada estación mide la distancia horizontal, en el sentido del brazo, entre el eje del mástil y la vertical del hilo. Si difiere de 75, 115 o 155 mm, corrige <code>RADIUS_MM</code> y usa los radios medidos en el plan de ensayos. Confirma que el gancho no roza la placa, que el soporte no se mueve al tensar el hilo suavemente y que ambos patines conservan contacto.</li>
+</ol>
+<p>Para modificar una medida, edita <a href="generar_stl.py">generar_stl.py</a> y ejecútalo con Python 3.10 o posterior. El archivo genera de nuevo los cinco STL.</p>
+
+<h2 id="conexiones">3. Conexiones eléctricas</h2>
+<div class="wide"><table>
+<thead><tr><th>Componente</th><th>Terminal</th><th>Arduino Uno R3</th><th>ESP32 DevKit clásico</th></tr></thead>
+<tbody>
+<tr><td>MPU6050 (breakout compatible)</td><td>SDA, SCL, VIN, GND</td><td>A4, A5, 5 V, GND</td><td>GPIO21, GPIO22, 3.3 V, GND</td></tr>
+<tr><td>Servo</td><td>Señal, positivo, tierra</td><td>D9, +5 V externos, GND común</td><td>GPIO27, +5 V externos, GND común. Si el servo requiere señal de 5 V, usa un adaptador de señal unidireccional como 74AHCT125.</td></tr>
+<tr><td>Pulsador de subir / bajar</td><td>Contacto normalmente abierto</td><td>D5 a GND / D6 a GND</td><td>GPIO25 a GND / GPIO26 a GND</td></tr>
+<tr><td>LED verde / amarillo / rojo</td><td>Ánodo mediante 330 Ω, cátodo a GND</td><td>D7 / D8 / D10</td><td>GPIO18 / GPIO19 / GPIO13. Usa LED de baja tensión directa, para que enciendan con 3.3 V.</td></tr>
+<tr><td>Módulo buzzer activo</td><td>S, VCC, GND</td><td>D4, 5 V, GND</td><td>GPIO23, 3.3 V, GND, con un módulo de 3.3 V.</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Fuente variable.</strong> Con su salida apagada, ajusta y verifica la tensión según el servo (por ejemplo, 5.0 V). Conecta su positivo al cable de alimentación del servo y su negativo al GND del servo y al GND de la placa. La placa recibe alimentación por USB. Mantén separados ambos positivos. Pon el condensador entre el positivo y el negativo de la fuente, cerca del servo y respetando su polaridad.</li>
+<li><strong>MPU6050.</strong> Usa la dirección 0x68. Fíjalo a la base con el eje X paralelo al brazo y el eje Z positivo hacia arriba. Para un módulo con I²C de 3.3 V que se conecte al Uno, usa un adaptador I²C bidireccional si el módulo carece de traducción de niveles.</li>
+</ul>
+<p>Abre <a href="Minigrua.ino">Minigrua.ino</a> en Arduino IDE 2. Para Uno R3, instala <strong>Arduino AVR Boards</strong> y la biblioteca oficial <strong>Servo</strong>, y selecciona <strong>Arduino Uno</strong>. Para ESP32 clásico, instala <strong>esp32 by Espressif Systems 3.x</strong> y selecciona <strong>ESP32 Dev Module</strong>. El ESP32 usa PWM del propio núcleo. En ambas opciones selecciona el puerto USB y comprueba el cableado con la fuente del servo apagada.</p>
+
+<h2 id="calibracion">4. Puesta en marcha y prueba del bloqueo</h2>
+<p>La masa es un dato que introduces manualmente. Pesa la bolsa con todas las piezas que añadirás al gancho. Introduce <code>0</code> cuando el gancho básico esté vacío. El MPU6050 proporciona la inclinación real de la base.</p>
+<div class="wide"><table>
+<thead><tr><th>Enviar al Monitor Serie</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>n</code></td><td>Guarda la referencia del ángulo. Envíalo con la base horizontal y quieta.</td></tr>
+<tr><td><code>r 1</code>, <code>r 2</code> o <code>r 3</code></td><td>Selecciona el agujero donde montaste el servo. Corresponden en orden a 75, 115 y 155 mm nominales. Borra la masa declarada anterior.</td></tr>
+<tr><td><code>80</code> o <code>m 80</code></td><td>Declara 80 g adicionales al gancho. Usa gramos enteros y escribe solo el número o el prefijo indicado. El tope del control sigue siendo 150 g.</td></tr>
+<tr><td><code>a</code></td><td>Arma el movimiento con el MPU6050 listo, estación y masa declaradas, base nivelada y pulsadores sueltos.</td></tr>
+<tr><td><code>x</code></td><td>Detiene los cambios de posición y borra la masa declarada. Si el servo ya estaba habilitado, conserva la última consigna mientras siga alimentado.</td></tr>
+<tr><td><code>?</code></td><td>Muestra los comandos.</td></tr>
+</tbody></table></div>
+<ol>
+<li>Abre el Monitor Serie a <strong>115200 baudios</strong> y selecciona <strong>Nueva línea</strong> como terminación. Envía cada comando por separado. Los mensajes del programa comienzan con <code>#</code>.</li>
+<li>Con el gancho vacío y el tablero horizontal, envía <code>n</code>, la estación (por ejemplo, <code>r 2</code>) y <code>0</code>. Alimenta el servo y envía <code>a</code>. La primera vez prueba el giro sin horn. Pulsa bajar hasta volver al extremo inferior, corta la alimentación del servo y fija el horn. Vuelve a alimentar y comprueba con el gancho vacío que el botón subir eleva el hilo y el botón bajar lo baja. Si el movimiento queda invertido, reorienta el horn o el servo.</li>
+<li>Para un ensayo con carga, envía <code>x</code>, vuelve a la horizontal, pesa la carga y fíjala con una bandeja o apoyo debajo. Declara su masa y envía <code>a</code> con los pulsadores sueltos. Si cambias de carga, baja y apóyala antes de desarmar y declarar el nuevo valor. Si cambias de estación, retira la carga y selecciona el nuevo radio antes de volver a ingresar los gramos.</li>
+<li>Contrasta la inclinación a 0°, 5° y 9° con un inclinómetro. Para demostrar el bloqueo, incrementa moderadamente la inclinación con la base retenida y los dos apoyos en contacto. Confirma que el rojo con buzzer impide subir y permite bajar mientras los datos estén completos y el MPU6050 funcione. Al reducir el riesgo, suelta ambos pulsadores antes de intentar subir.</li>
+<li>Para probar la detección de fallo del MPU, abre SDA mediante un conector de prueba con el gancho vacío y el servo armado. El programa congela la consigna, pasa a rojo y borra la masa ingresada. Reconecta, nivela, declara <code>0</code> con el gancho vacío y rearma.</li>
+</ol>
+<p class="note">Ensaya con pequeñas masas cerradas, una bandeja a 5–10 mm por debajo de la carga y la retención física en la base. Arranca y reinicia con el gancho vacío. Mantén las manos fuera del recorrido. El servo puede ceder o dejar caer la carga si pierde alimentación. La placa solo bloquea órdenes de un prototipo de laboratorio.</p>
+
+<h2>5. Lógica difusa y límites iniciales</h2>
+<p>La referencia fija se activa a partir de 100 g declarados. El sistema difuso combina la inclinación con la masa equivalente <em>m<sub>eq</sub> = m · r / 115 mm</em>. Esta variable es proporcional al momento de la carga respecto al eje del mástil en horizontal. El vuelco hacia delante depende del momento total respecto al borde delantero de apoyo, incluido el efecto de las masas de la estructura y del lastre.</p>
+<div class="wide"><table>
+<caption>Valor de salida de las nueve reglas Sugeno</caption>
+<thead><tr><th>Masa equivalente</th><th>Inclinación baja</th><th>Inclinación media</th><th>Inclinación alta</th></tr></thead>
+<tbody><tr><th>Baja</th><td>5</td><td>35</td><td>68</td></tr>
+<tr><th>Media</th><td>28</td><td>63</td><td>87</td></tr>
+<tr><th>Alta</th><td>63</td><td>87</td><td>100</td></tr></tbody>
+</table></div>
+<p>Las transiciones se solapan. Para masa equivalente, las transiciones baja→media y media→alta ocurren entre 30–70 g y 85–140 g. Para ángulo ocurren entre 1–4° y 5–10°. Cada regla toma el mínimo de sus dos pertenencias. El riesgo es el promedio ponderado de las nueve salidas, en escala 0–100. Se avisa desde 40, se bloquea subir desde 65 y se libera a 55 o menos con los pulsadores sueltos. El tope adicional de 150 g o 12° también bloquea. Son parámetros de partida, sujetos al piloto del montaje.</p>
+<p>Ejemplo calculado. Con 90 g en la estación de 155 mm y 7°, la masa equivalente es 121.3 g y el valor de riesgo ronda 85. El límite fijo sigue en 0 porque 90 g &lt; 100 g. La reacción trasera medida indica si el caso requiere una alerta en tu maqueta.</p>
+
+<h2 id="ensayo">6. Experimento y análisis</h2>
+<ol>
+<li><strong>Piloto.</strong> Coloca cada patín sobre una balanza de igual altura. Si la plataforma es pequeña, usa encima una tira rígida que reciba todo el patín sin tocar el otro apoyo o el tablero. Centra la tira sobre la plataforma, evita sobrecargas puntuales y tara cada balanza con su tira. Asegura balanzas y tablero para que no se deslicen. Al variar la inclinación, comprueba primero cero y repetibilidad con un peso de referencia sobre ambas balanzas a ese ángulo. Comienza descargado y sube por pasos.</li>
+<li><strong>Etiqueta independiente.</strong> Registra la lectura trasera <em>R<sub>t</sub></em> y delantera <em>R<sub>d</sub></em> en g indicados. Calcula <em>q = R<sub>t</sub> / (R<sub>t</sub> + R<sub>d</sub>)</em>. Para este trabajo, etiqueta riesgo si <strong>q ≤ 0.15</strong>; detén la progresión si es menor o igual a 0.10, hay deslizamiento o aparece flexión visible. Ambos patines deben conservar contacto. Lleva la condición hacia menor inclinación o descarga antes de reconfigurar. Si las balanzas no miden de manera repetible en pendiente, usa un montaje de fuerzas calibrado o reporta el alcance de la validación para las condiciones que sí mediste.</li>
+<li><strong>Prueba principal.</strong> Usa tres radios (75, 115, 155 mm), tres ángulos (0°, 5°, 9°), cinco masas (0, 35, 70, 105 y 140 g) y dos repeticiones, para un plan de hasta 90 ensayos. Si el piloto revela que algunas combinaciones superan el límite experimental de 10 %, exclúyelas del plan principal y documenta la razón. Mantén el lastre, el montaje y los umbrales fijos durante la comparación. Si ajustas las reglas con el piloto, evalúalas con ensayos distintos. Con las balanzas encima del tablero, verifica que la correa queda floja y el conjunto está quieto antes de medir.</li>
+<li><strong>Registro.</strong> Pesa cada carga por separado y escribe su masa real en gramos en el Monitor Serie. El ángulo del MPU6050 y las reacciones de apoyo sí se miden en el ensayo. Con el gancho inmóvil y la correa floja, toma una fila con <code>datos_validos=1</code> tras cinco segundos de reposo. Copia la columna <code>masa_ingresada_g</code> a la plantilla y anota las lecturas de ambas balanzas. Puedes comparar predicciones con el servo desarmado tras declarar la masa. Usa <code>fijo</code> y <code>difuso</code> para el análisis. <code>bloqueo_efectivo</code> refleja también el desarme, los topes, los fallos y la histéresis.</li>
+<li><strong>Resultados.</strong> Llena <a href="plan_ensayos.csv">plan_ensayos.csv</a> con las lecturas, el riesgo difuso y observaciones. Ejecuta <code>python analizar.py plan_ensayos.csv</code> desde esa carpeta. El script compara ambos métodos en las mismas filas válidas. Compara sensibilidad, falsas alarmas y exactitud balanceada. Si solo tienes casos estables, la sensibilidad queda sin estimar y necesitas más condiciones de ensayo dentro de los márgenes de la maqueta.</li>
+</ol>
+<p><strong>Qué mostrar en la exposición.</strong> Presenta dos condiciones con la misma masa y diferente radio o inclinación. Muestra en vivo el ángulo, la masa ingresada, el nivel de riesgo y reacción trasera. Después usa los pulsadores para demostrar el bloqueo de subida y la recuperación al bajar.</p>
+
+<h2>Referencias técnicas</h2>
+<ul>
+<li>Interfaz I²C del Arduino Uno. <a href="https://github.com/arduino/reference-en/blob/master/Language/Functions/Communication/Wire.adoc">Arduino Wire</a>.</li>
+<li>Registros del acelerómetro e identificación del chip. <a href="https://www.sigmaelectronica.net/wp-content/uploads/2025/08/MPU-6000.pdf">InvenSense RM-MPU-6000A-00</a>.</li>
+<li>Alimentación y niveles lógicos del módulo de referencia. <a href="https://learn.adafruit.com/mpu6050-6-dof-accelerometer-and-gyro/pinouts">Adafruit MPU6050</a>.</li>
+<li>Alimentación y control del servomotor. <a href="https://docs.arduino.cc/learn/electronics/servo-motors">Arduino Servo Motor Basics</a>.</li>
+<li>Pines del ESP32 clásico y configuración de PWM. <a href="https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html">ESP32 DevKitC</a> y <a href="https://docs.espressif.com/projects/arduino-esp32/en/latest/api/ledc.html">Arduino-ESP32 LEDC</a>.</li>
+</ul>
+</main>
+</html>
